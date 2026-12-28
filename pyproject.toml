@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adaona"
+version = "1.1.0"
+description = "Interactive video and audio downloader powered by yt-dlp"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Laitei"}]
+dependencies = ["yt-dlp", "mutagen", "qrcode>=7.4"]
+keywords = ["video", "audio", "downloader", "yt-dlp", "termux"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: OS Independent",
+  "Environment :: Console",
+]
+
+[project.optional-dependencies]
+full = ["yt-dlp[default]"]
+
+[project.scripts]
+adaona = "adaona:main"
+
+[project.urls]
+Homepage = "https://laitei.dev"
+Website = "https://laitei.dev"
+Funding = "https://buymeacoffee.com/laitei"
+Documentation = "https://github.com/laiteichozah/adaona#readme"
+Repository = "https://github.com/laiteichozah/adaona"
+Issues = "https://github.com/laiteichozah/adaona/issues"
+
+[tool.setuptools]
+py-modules = ["adaona"]

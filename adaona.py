@@ -14,7 +14,8 @@ Adaona — interactive video / audio downloader built on yt-dlp
 
 Run it, paste a link, choose Video or Audio, pick a format. Repeat.
 
-    python adaona.py                start Adaona
+    adaona                          start Adaona (after pip install adaona)
+    python adaona.py                start Adaona from the standalone script
     python adaona.py URL            start and download URL right away
     python adaona.py --version      show the version
     python adaona.py --license      show the MIT license
@@ -52,6 +53,10 @@ APP_NAME = "Adaona"
 APP_VERSION = "1.1.0"
 APP_TAGLINE = "Video & audio downloader · powered by yt-dlp"
 AUTHOR = "Laitei"
+DONATION_URL = "https://buymeacoffee.com/laitei"
+REPOSITORY = "https://github.com/laiteichozah/adaona"
+ISSUES = REPOSITORY + "/issues"
+README = REPOSITORY + "#readme"
 WEBSITE = "https://laitei.dev"
 COPYRIGHT = f"Copyright (c) 2026 {AUTHOR}"
 
@@ -91,6 +96,7 @@ import csv
 import datetime as dt
 import importlib
 import importlib.util
+import io
 import json
 import os
 import platform
@@ -106,13 +112,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 # ─────────────────────────── terminal setup ───────────────────────────
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
-if os.name == "nt":
-    os.system("")  # turns on ANSI colours in Windows 10+ consoles
+def _setup_terminal() -> None:
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    if os.name == "nt":
+        os.system("")  # turns on ANSI colours in Windows 10+ consoles
 
 IS_TTY = sys.stdout.isatty()
 
@@ -182,6 +189,31 @@ def set_window_title(title: str) -> None:
         sys.stdout.flush()
 
 
+def support_qr() -> list[str]:
+    """Generate a local QR code containing the public donation URL only."""
+    if not IS_TTY or os.environ.get("ADAONA_SUPPORT_QR", "").lower() in {"0", "false", "no", "off"}:
+        return []
+    try:
+        import qrcode
+        qr = qrcode.QRCode(border=4, error_correction=qrcode.constants.ERROR_CORRECT_L)
+        qr.add_data(DONATION_URL)
+        qr.make(fit=True)
+        output = io.StringIO()
+        qr.print_ascii(out=output, tty=False, invert=True)
+        lines = output.getvalue().splitlines()
+        return lines if max(map(len, lines), default=0) <= term_width() else []
+    except (ImportError, UnicodeError):
+        return []
+
+
+def show_resources() -> None:
+    print(f"   Developed by {AUTHOR}: {WEBSITE}")
+    print(f"   Repository: {REPOSITORY}")
+    print(f"   Report an issue: {ISSUES}")
+    print(f"   Documentation: {README}")
+    print(f"   Optional support: {DONATION_URL}")
+
+
 def banner() -> None:
     print()
     print("   " + gradient(LOGO[0]))
@@ -194,6 +226,9 @@ def banner() -> None:
     else:
         print(f"   {C.BOLD}{APP_TAGLINE}{C.END}")
         print(f"   {C.DIM}© 2026 {AUTHOR} · {site} · MIT License{C.END}")
+    show_resources()
+    if qr_lines := support_qr():
+        print("\n".join("  " + line for line in qr_lines))
 
 
 def show_about() -> None:
@@ -205,6 +240,7 @@ def show_about() -> None:
                      ("License", "MIT"), ("Engine", f"yt-dlp {ytdlp_version()}")):
             print(f"  {C.CYAN}{k:<9}{C.END}{v}")
         print(f"  {C.DIM}{COPYRIGHT}.\n  Run with --license for the full text.{C.END}")
+        show_resources()
         return
     print(f"   {C.DIM}╭{'─' * 50}╮{C.END}")
     print(f"   {C.DIM}│{C.END}  " + gradient(LOGO[0]) + " " * 24 + f"{C.DIM}│{C.END}")
@@ -222,6 +258,7 @@ def show_about() -> None:
         print(f"   {C.DIM}│{C.END}  {C.CYAN}{k:<9}{C.END}{v}{' ' * max(pad, 0)}{C.DIM}│{C.END}")
     print(f"   {C.DIM}╰{'─' * 50}╯{C.END}")
     print(f"   {C.DIM}{COPYRIGHT}. Run with --license for the full text.{C.END}")
+    show_resources()
 
 
 def goodbye() -> None:
@@ -421,7 +458,7 @@ def pip_install_ytdlp() -> bool:
     if not IS_TERMUX:
         attempts.append(["--user", "yt-dlp[default]"])
     # Some extras need a C compiler (common on Termux) — the plain package always works
-    attempts += [["yt-dlp", "mutagen"], ["--break-system-packages", "yt-dlp", "mutagen"]]
+    attempts += [["yt-dlp", "mutagen"]]
     if IS_TERMUX:
         note("If some extras fail to build on Android, Adaona falls back to the plain package.")
     for extra in attempts:
@@ -444,7 +481,7 @@ def ensure_yt_dlp():
         return importlib.import_module("yt_dlp")
     except ImportError:
         warn("yt-dlp is not installed.")
-        if ask_yes_no("Install it now with pip?", True) and pip_install_ytdlp():
+        if ask_yes_no("Install it now with pip?", False) and pip_install_ytdlp():
             try:
                 return importlib.import_module("yt_dlp")
             except ImportError:
@@ -488,6 +525,8 @@ def find_js_runtime() -> tuple[str | None, str | None]:
 
 
 def update_ytdlp() -> None:
+    if not ask_yes_no("Update yt-dlp in the current Python environment?", False):
+        return
     if not ensure_network("https://pypi.org", {}):
         return
     old = ytdlp_version()
@@ -624,8 +663,12 @@ def termux_setup(cfg: dict) -> None:
     py = sys.executable
     print(f"\n{C.BOLD}📱 Termux setup{C.END}")
     try:
-        _write_script(prefix / "bin" / "adaona", f'#!{shell}\nexec "{py}" "{script}" "$@"\n')
-        good("Command added — just type:  adaona")
+        command = prefix / "bin" / "adaona"
+        if command.exists():
+            note("Existing adaona command retained. Use pip to upgrade an installed package.")
+        else:
+            _write_script(command, f'#!{shell}\nexec "{py}" "{script}" "$@"\n')
+            good("Command added — just type:  adaona")
 
         opener = Path.home() / "bin" / "termux-url-opener"
         if opener.exists() and APP_NAME not in opener.read_text(encoding="utf-8", errors="ignore"):
@@ -1728,6 +1771,7 @@ def download_links(urls: list[str], cfg: dict) -> None:
 
 def main() -> None:
     global yt_dlp
+    _setup_terminal()
     shared = handle_cli_flags()
     check_python()
     yt_dlp = ensure_yt_dlp()
