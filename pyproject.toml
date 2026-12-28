@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "adaona"
-version = "1.1.0"
+version = "1.0.0"
 description = "Interactive video and audio downloader powered by yt-dlp"
 readme = "README.md"
 requires-python = ">=3.10"

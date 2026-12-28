@@ -1,4 +1,4 @@
-# Adaona
+# Adaona v1.0.0
 
 An interactive video and audio download manager powered by yt-dlp.
 

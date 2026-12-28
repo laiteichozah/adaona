@@ -9,7 +9,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [prepare-pypi-v1.1.0]
+    branches: [prepare-pypi-v1.0.0]
 permissions:
   contents: read
 jobs:

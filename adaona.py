@@ -50,7 +50,7 @@ from __future__ import annotations
 
 # ─────────────────────────── about Adaona ───────────────────────────
 APP_NAME = "Adaona"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.0.0"
 APP_TAGLINE = "Video & audio downloader · powered by yt-dlp"
 AUTHOR = "Laitei"
 DONATION_URL = "https://buymeacoffee.com/laitei"
