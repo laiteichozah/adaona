@@ -1,0 +1,51 @@
+name: Build and publish Adaona
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the tested package to production PyPI"
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+  push:
+    branches: [prepare-pypi-v1.1.0]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      - run: python -m unittest discover -s tests -v
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - run: |
+          python -m venv /tmp/adaona-wheel
+          /tmp/adaona-wheel/bin/pip install dist/*.whl
+          /tmp/adaona-wheel/bin/adaona --version
+          /tmp/adaona-wheel/bin/adaona --help
+          /tmp/adaona-wheel/bin/adaona --license
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/adaona/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
